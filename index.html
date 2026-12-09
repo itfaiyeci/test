@@ -13808,18 +13808,18 @@ body.mcv-klavye #sticky-action-bar { display: none !important; }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',basla); else basla();
 })();
 </script>
-<!-- TEST SITESI: yazdirma motoruyla gercek metinli PDF deneyi (canliya ALINMAZ) -->
+<!-- TEST SITESI: yazdirma motoruyla gercek metinli PDF deneyi v2 (canliya ALINMAZ) -->
 <style id="yd-stil">
 #yd-btn{position:fixed;left:10px;bottom:10px;z-index:99999;background:#c0392b;color:#fff;border:0;border-radius:8px;padding:12px 14px;font:600 14px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#yd-baski{display:none}
 @media print{
   @page{size:A4;margin:0}
-  html,body{margin:0!important;padding:0!important;background:#fff!important;width:auto!important;height:auto!important;overflow:visible!important}
-  body *{visibility:hidden!important}
-  #cv-form,#cv-form *{visibility:visible!important}
-  #cv-form{position:absolute!important;left:0!important;top:0!important;margin:0!important;box-shadow:none!important;width:210mm!important;transform:none!important}
-  #cv-form *{outline:none!important}
-  #cv-form .editable{border-color:transparent!important;box-shadow:none!important;background:transparent!important}
-  #yd-btn{display:none!important}
+  html,body{margin:0!important;padding:0!important;background:#fff!important;width:auto!important;height:auto!important;min-height:0!important;overflow:visible!important}
+  body>*:not(#yd-baski){display:none!important}
+  #yd-baski{display:block!important}
+  #yd-baski>#cv-form{margin:0!important;box-shadow:none!important;width:210mm!important;transform:none!important;min-height:0!important}
+  #yd-baski *{outline:none!important}
+  #yd-baski .editable{border-color:transparent!important;box-shadow:none!important;background:transparent!important}
 }
 </style>
 <button id="yd-btn" type="button">TEST: Metin PDF (yazdır)</button>
@@ -13835,16 +13835,29 @@ body.mcv-klavye #sticky-action-bar { display: none !important; }
   window.addEventListener('load',function(){
     if(/[?&]ornek=1/.test(location.search)){setTimeout(function(){try{autoSaveManager.applyData(ORNEK)}catch(e){}},800);}
   });
+  var mesgul=false;
+  function bitir(eskiBaslik){var k=document.getElementById('yd-baski');if(k)k.remove();document.title=eskiBaslik;mesgul=false;}
   document.getElementById('yd-btn').addEventListener('click',function(){
+    if(mesgul)return; mesgul=true;
+    // Ust uste acilan bilgi/karsilama pencerelerini kapat (ilk dokunus bosa gitmesin)
+    document.querySelectorAll('.mcv-modal, .mcv-karsilama, [role="dialog"]').forEach(function(m){ if(m.offsetParent!==null){ var b=m.querySelector('button'); if(b) b.click(); } });
     if(document.activeElement)document.activeElement.blur();
-    // PDF yolunun hazirligini kullan (bos alanlari gizle, pdf-mode), resim cekmeden dur
-    var asil=window.html2canvas;
-    window.html2canvas=function(){return new Promise(function(){})};
-    try{generateCvPdf()}catch(e){}
-    setTimeout(function(){
-      window.addEventListener('afterprint',function(){location.reload()},{once:true});
+    var asil=window.html2canvas, klon=null;
+    // PDF yolunun hazirligini kullan: ilk resim cekme aninda formun "PDF hazir" kopyasini al, sonra dur (DOM geri yuklenir)
+    window.html2canvas=function(el){ if(!klon) klon=document.getElementById('cv-form').cloneNode(true); return Promise.reject(new Error('yd-dur')); };
+    var bitti=function(){
+      window.html2canvas=asil;
+      if(!klon){ mesgul=false; alert('TEST: kopya alinamadi'); return; }
+      klon.querySelectorAll('.buttons-inline,.add-btn,.remove-btn,#delAvatar,#avatarPanControls,.section-description').forEach(function(e){e.remove()});
+      var kap=document.createElement('div'); kap.id='yd-baski'; kap.appendChild(klon); document.body.appendChild(kap);
+      var eski=document.title;
+      var ad=((document.querySelector('[data-field="fullname"] .personal-info-value')||{}).textContent||'').trim();
+      document.title=(ad?ad.replace(/[\\/:*?"<>|]+/g,' ')+' CV':'CV');
+      window.addEventListener('afterprint',function(){bitir(eski)},{once:true});
       window.print();
-    },1200);
+      setTimeout(function(){ if(mesgul) bitir(eski); },60000);
+    };
+    try{ Promise.resolve(generateCvPdf()).then(bitti,bitti); }catch(e){ bitti(); }
   });
 })();
 </script>
