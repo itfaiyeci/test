@@ -3129,7 +3129,9 @@ body.mcv-modal-acik { overflow: hidden; }
 #cv-form.tpl-resume .reference-name { --mcv-kalin: 700; --mcv-renk: #0f172a; }
 #cv-form.tpl-resume .experience-company { --mcv-italik: italic; --mcv-renk: #334155; }
 #cv-form.tpl-resume .experience-item { border-bottom: 0 !important; margin-bottom: 6px !important; padding-bottom: 2px !important; }
-#cv-form.tpl-resume .skill-item { background: transparent !important; border: 0 !important; padding: 0 !important; margin: 0 16px 0 0 !important; min-width: 0 !important; width: auto !important; }
+#cv-form.tpl-resume .skill-item { background: transparent !important; border: 0 !important; padding: 0 !important; margin: 0 !important; min-width: 0 !important; width: auto !important; }
+/* ATS: yan yana yetenekler arasinda gorunur ayirici. Genis bosluk konuma gore okuyan araclarda (pdftotext) satiri sutun sandiriyordu (11.12 olcumu) */
+#cv-form.tpl-resume .skill-item:not(.empty-field) ~ .skill-item:not(.empty-field)::before { content: "\00B7"; color: #94a3b8; margin: 0 0.4em 0 0.05em; }
 #cv-form.tpl-resume.pdf-mode .social-media-item .social-media-value { border: 0 !important; }
 #cv-form.tpl-resume .reference-item { border-left: 0 !important; padding-left: 0 !important; }
 
@@ -3529,8 +3531,8 @@ body.mcv-kr-acik #cookie-consent { display: none !important; }
                 <div class="template-picker" id="template-picker">
                     <span id="template-label">Şablon</span>
                     <div class="tpl-buttons" id="tpl-buttons" role="radiogroup" aria-labelledby="template-label">
-                        <button type="button" class="tpl-btn active" data-tpl="" aria-checked="true" role="radio" id="tpl-btn-modern">Modern</button>
-                        <button type="button" class="tpl-btn" data-tpl="tpl-classic" aria-checked="false" role="radio" id="tpl-btn-classic">Klasik</button>
+                        <button type="button" class="tpl-btn" data-tpl="" aria-checked="false" role="radio" id="tpl-btn-modern">Modern</button>
+                        <button type="button" class="tpl-btn active" data-tpl="tpl-classic" aria-checked="true" role="radio" id="tpl-btn-classic">Klasik</button>
                         <button type="button" class="tpl-btn" data-tpl="tpl-top" aria-checked="false" role="radio" id="tpl-btn-top">Standart</button>
                         <button type="button" class="tpl-btn" data-tpl="tpl-resume" aria-checked="false" role="radio" id="tpl-btn-resume">US Resume</button>
                         <button type="button" class="tpl-btn" data-tpl="tpl-compact" aria-checked="false" role="radio" id="tpl-btn-compact">Compact</button>
@@ -8335,8 +8337,20 @@ if (socialMediaSection) {
                 return f.map(([k, w, st]) => '@font-face{font-family:MCVNoto;font-weight:' + w + ';font-style:' + st + ';src:url(data:font/ttf;base64,' + window[k] + ') format("truetype");}').join('');
             }
             async function mcvMetinKopyaHazirla(cd) {
+                // CSS ::before/::after yazilari (resume yetenek ayiricisi) metin olcumunde gorunmez: kopyada gercek <span>'a cevrilir
+                const w = cd.defaultView;
+                cd.querySelectorAll('#cv-form *').forEach(el => {
+                    ['::before', '::after'].forEach(ps => {
+                        const pc = w.getComputedStyle(el, ps), c = pc.content;
+                        if (!c || !/^["']/.test(c) || pc.display === 'none') return;
+                        const sp = cd.createElement('span');
+                        sp.textContent = c.slice(1, -1).replace(/\\([0-9a-fA-F]{1,6})\s?/g, (_, h) => String.fromCodePoint(parseInt(h, 16)));
+                        sp.style.cssText = 'color:' + pc.color + ';margin:' + pc.margin + ';padding:' + pc.padding + ';font-weight:' + pc.fontWeight + ';font-style:' + pc.fontStyle + ';font-size:' + pc.fontSize;
+                        if (ps === '::before') { el.insertBefore(sp, el.firstChild); el.classList.add('mcv-psd-b'); } else { el.appendChild(sp); el.classList.add('mcv-psd-a'); }
+                    });
+                });
                 const st = cd.createElement('style');
-                st.textContent = mcvMetinFontCss() + '#cv-form,#cv-form *{font-family:MCVNoto,sans-serif !important}';
+                st.textContent = mcvMetinFontCss() + '#cv-form,#cv-form *{font-family:MCVNoto,sans-serif !important}.mcv-psd-b::before{content:none !important}.mcv-psd-a::after{content:none !important}';
                 cd.head.appendChild(st);
                 await Promise.all(['400 13px MCVNoto', '700 13px MCVNoto', 'italic 400 13px MCVNoto'].map(f => cd.fonts.load(f, 'AaĞğİıŞş')));
             }
@@ -8418,7 +8432,21 @@ if (socialMediaSection) {
                     kes.getContext('2d').drawImage(tuval, Math.round(x0 * o), Math.round(y0 * o), kes.width, kes.height, 0, 0, kes.width, kes.height);
                     doc.addImage(kes.toDataURL('image/jpeg', 0.92), 'JPEG', x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX, '', 'FAST');
                 }
+                // Ayni satirda, ayni stilde, kisa bosluklu ardisik parcalar (yan yana yetenekler gibi) tek metin olarak cizilir; arasi bosluk
+                // karakteriyle doldurulur. Yoksa konuma gore okuyan araclar (pdftotext) genis boslugu sutun sanip satirin sag yarisini
+                // bolumun sonuna atiyor (11.12 olcumu: resume'da yetenek 3-4 Diller'den sonra). Gorunum degismez.
+                const satir = [];
                 for (const t of m.yazi) {
+                    const o = satir[satir.length - 1];
+                    const ayni = o && Math.abs(o.y - t.y) < 0.5 && Math.abs(o.h - t.h) < 0.5 && o.boyut === t.boyut && o.kal === t.kal && o.egik === t.egik && o.renk === t.renk && o.ara === t.ara;
+                    const bosluk = o ? t.x - (o.x + o.w) : -1;
+                    if (ayni && bosluk >= 0 && bosluk <= 2.5 * t.boyut) {
+                        doc.setFont('MCVNoto', t.kal >= 600 ? 'bold' : (t.egik ? 'italic' : 'normal')); doc.setFontSize(t.boyut * 0.75);
+                        const bw = doc.getTextWidth(' ') / PX + t.ara; // bir boslugun CSS px genisligi
+                        o.s += ' '.repeat(Math.max(1, Math.round(bosluk / bw))) + t.s; o.w = t.x + t.w - o.x;
+                    } else satir.push(Object.assign({}, t));
+                }
+                for (const t of satir) {
                     doc.setFont('MCVNoto', t.kal >= 600 ? 'bold' : (t.egik ? 'italic' : 'normal'));
                     const fm = doc.getFont().metadata; // gomulu fontta olmayan harf (emoji, CJK, ...) sessizce bos kalmasin: belge resimli yola
                     if (fm && fm.characterToGlyph) for (const ch of t.s) { if (ch.trim() && !fm.characterToGlyph(ch.codePointAt(0))) throw new Error('Metin PDF: fontta olmayan harf U+' + ch.codePointAt(0).toString(16)); }
@@ -9586,7 +9614,7 @@ class AutoSaveManager {
 
         // Sablon (Modern / Klasik)
         if (window.applyCvTemplate) {
-            window.applyCvTemplate(typeof data.template === 'string' ? data.template : '');
+            if (typeof data.template === 'string') window.applyCvTemplate(data.template); // sablon yoksa (eski yedek) mevcut sablon kalir
         }
 
         // Kişisel bilgiler
@@ -11530,7 +11558,7 @@ function saveCV() {
         document.getElementById('tpl-opt-top').textContent = t[4];
         document.getElementById('tpl-opt-resume').textContent = t[5];
         document.getElementById('tpl-opt-compact').textContent = t[6];
-        document.getElementById('tpl-note').textContent = NOT[currentLang()] || NOT.en;
+        notYaz(window.currentCvTemplate || '');
         var b = B[currentLang()] || B.en;
         ['modern', 'classic', 'top', 'rirekisho', 'resume', 'compact'].forEach(function (k, i) {
             var el = document.getElementById('tpl-btn-' + k);
@@ -11551,6 +11579,16 @@ function saveCV() {
         zh: ['现代', '经典', '标准', 'Rirekisho (履歴書)', '美式简历', '紧凑'],
         ja: ['モダン', 'クラシック', 'スタンダード', '履歴書', '米国式', 'コンパクト']
     };
+    // ATS (11.12 kurucu karari): varsayilan tek sutunlu Klasik; Modern secilince ATS uyarisi. Ana dili konusan kontrolu yok.
+    var VARSAYILAN = 'tpl-classic';
+    var NOT_ATS = {"tr": "İki sütunlu şablon: başvuru sistemleri (ATS) CV'nizi karışık sırada okuyabilir. Online başvurular için Klasik şablonu öneririz.", "en": "Two-column template: applicant tracking systems (ATS) may read your CV out of order. For online applications we recommend the Classic template.", "de": "Zweispaltige Vorlage: Bewerbermanagementsysteme (ATS) lesen Ihren Lebenslauf möglicherweise in falscher Reihenfolge. Für Online-Bewerbungen empfehlen wir die Vorlage „Klassisch“.", "fr": "Modèle à deux colonnes : les logiciels de recrutement (ATS) peuvent lire votre CV dans le désordre. Pour les candidatures en ligne, nous recommandons le modèle « Classique ».", "es": "Plantilla de dos columnas: los sistemas de seguimiento de candidatos (ATS) pueden leer tu currículum desordenado. Para postular en línea, te recomendamos la plantilla «Clásica».", "it": "Modello a due colonne: i sistemi di selezione automatica (ATS) potrebbero leggere il CV in ordine sbagliato. Per le candidature online consigliamo il modello «Classico».", "pt": "Modelo de duas colunas: os sistemas de recrutamento (ATS) podem ler seu currículo fora de ordem. Para candidaturas on-line, recomendamos o modelo “Clássico”.", "ru": "Шаблон в две колонки: системы отбора резюме (ATS) могут прочитать текст в неправильном порядке. Для онлайн-откликов рекомендуем шаблон «Классический».", "ar": "قالب من عمودين: قد تقرأ أنظمة تتبع المتقدمين (ATS) سيرتك الذاتية بترتيب غير صحيح. للتقديم عبر الإنترنت ننصح بقالب «كلاسيكي».", "zh": "双栏模板：招聘管理系统（ATS）可能会以错误的顺序读取您的简历。网上投递时，建议使用“经典”模板。", "ja": "2カラムのテンプレートです。採用管理システム（ATS）が応募書類を正しい順序で読み取れない場合があります。オンライン応募には「クラシック」テンプレートをおすすめします。"};
+    function notYaz(name) {
+        var tn = document.getElementById('tpl-note'); if (!tn) return;
+        var l = currentLang();
+        if (name === 'tpl-resume') { tn.textContent = NOT[l] || NOT.en; tn.hidden = false; }
+        else if (name === '') { tn.textContent = NOT_ATS[l] || NOT_ATS.en; tn.hidden = false; }
+        else tn.hidden = true;
+    }
     var NOT = {"tr": "Bu şablonda fotoğraf ve doğum tarihi gösterilmez (ABD'de beklenmez). Bilgileriniz silinmez; diğer şablonlarda yeniden görünür.", "en": "This template leaves out the photo and date of birth (not expected in the US). Your details are kept and reappear in other templates.", "de": "Diese Vorlage lässt Foto und Geburtsdatum weg (in den USA nicht üblich). Ihre Angaben bleiben erhalten und erscheinen in anderen Vorlagen wieder.", "fr": "Ce modèle n’affiche ni la photo ni la date de naissance (non attendues aux États-Unis). Vos informations sont conservées et réapparaissent dans les autres modèles.", "es": "Esta plantilla omite la foto y la fecha de nacimiento (no se esperan en EE. UU.). Tus datos se conservan y vuelven a aparecer en otras plantillas.", "it": "Questo modello omette foto e data di nascita (non previste negli USA). I tuoi dati restano salvati e ricompaiono negli altri modelli.", "pt": "Este modelo omite a foto e a data de nascimento (não esperadas nos EUA). Seus dados são mantidos e voltam a aparecer nos outros modelos.", "ru": "В этом шаблоне нет фото и даты рождения (в США их не указывают). Ваши данные сохраняются и снова видны в других шаблонах.", "ar": "يُخفي هذا القالب الصورة وتاريخ الميلاد (غير متوقعين في الولايات المتحدة). تبقى بياناتك محفوظة وتظهر في القوالب الأخرى.", "zh": "此模板不显示照片和出生日期（美国通常不要求）。您的信息会保留，切换到其他模板后会重新显示。", "ja": "このテンプレートでは写真と生年月日を表示しません（米国では一般的に記載しません）。入力内容は保持され、他のテンプレートでは再び表示されます。"};
     function syncButtons(name) {
         var all = document.querySelectorAll('#tpl-buttons .tpl-btn');
@@ -11573,7 +11611,7 @@ function saveCV() {
         form.classList.toggle('tpl-top', name === 'tpl-top');
         form.classList.toggle('tpl-resume', name === 'tpl-resume');
         form.classList.toggle('tpl-compact', name === 'tpl-compact');
-        var tn = document.getElementById('tpl-note'); if (tn) tn.hidden = name !== 'tpl-resume';
+        notYaz(name);
         // Diller bolumu: klasikte govdenin sonuna, modernde kenar cubuguna
         if (lang && left && right) {
             if (classicLayout) { if (lang.parentNode !== right) right.appendChild(lang); }
@@ -11629,13 +11667,14 @@ function saveCV() {
         }
         if (e.isTrusted && window.mcvTrack) window.mcvTrack('template_select', { cv_template: v || 'modern', cv_language: currentLang() });
     });
-    // Her dilde ilk acilista Modern; kullanici kendisi sablon secmediyse kayitli sablon da Modern'e doner
+    // Her dilde ilk acilista varsayilan (Klasik); kullanici kendisi sablon secmediyse kayitli sablon da varsayilana doner
     function autoForLang() {
         if (chosen()) return;
-        if ((window.currentCvTemplate || '') !== '') applyTemplate('');
+        if ((window.currentCvTemplate || '') !== VARSAYILAN || window.currentCvTemplate === undefined) applyTemplate(VARSAYILAN);
     }
     var ls = document.getElementById('language-select');
     if (ls) ls.addEventListener('change', function () { setTimeout(function () { localize(); autoForLang(); }, 0); });
+    autoForLang(); // hemen: sayfa acilirken bir an Modern gorunmesin
     setTimeout(autoForLang, 300);
     localize();
 
@@ -11643,7 +11682,7 @@ function saveCV() {
     try {
         var key = (window.autoSaveManager && window.autoSaveManager.storageKey) || 'mobilcv_data';
         var saved = JSON.parse(localStorage.getItem(key) || 'null');
-        if (saved && typeof saved.template === 'string') applyTemplate(chosen() ? saved.template : '');
+        if (saved && typeof saved.template === 'string') applyTemplate(chosen() ? saved.template : VARSAYILAN);
     } catch (e) {}
 })();
 </script>
