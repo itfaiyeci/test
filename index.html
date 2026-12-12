@@ -10069,7 +10069,7 @@ class AutoSaveManager {
                 }
                 
                 if (date && edu.date) {
-                    date.textContent = edu.date;
+                    date.textContent = edu.date; date.classList.remove('empty-field'); // 12.12: kayittan yuklenen deger 'bos' isaretli kalirsa dil cevirisi onu ipucu metniyle eziyordu (10 dilde tarihler yenilemede siliniyordu)
                 }
             }
         });
@@ -10111,7 +10111,7 @@ class AutoSaveManager {
                 }
                 
                 if (duration && exp.duration) {
-                    duration.textContent = exp.duration;
+                    duration.textContent = exp.duration; duration.classList.remove('empty-field'); // 12.12: kayittan yuklenen deger 'bos' isaretli kalirsa dil cevirisi onu ipucu metniyle eziyordu (10 dilde tarihler yenilemede siliniyordu)
                 }
                 
                 if (description && exp.description) {
@@ -10159,7 +10159,7 @@ class AutoSaveManager {
                 }
                 
                 if (date && proj.date) {
-                    date.textContent = proj.date;
+                    date.textContent = proj.date; date.classList.remove('empty-field'); // 12.12: kayittan yuklenen deger 'bos' isaretli kalirsa dil cevirisi onu ipucu metniyle eziyordu (10 dilde tarihler yenilemede siliniyordu)
                 }
                 
                 if (description && proj.description) {
@@ -10200,7 +10200,7 @@ class AutoSaveManager {
                 const date = item.querySelector('.course-date');
                 
                 if (title && course.title) {
-                    title.textContent = course.title;
+                    title.textContent = course.title; title.classList.remove('empty-field'); // 12.12: kayittan yuklenen deger 'bos' isaretli kalirsa dil cevirisi onu ipucu metniyle eziyordu (10 dilde tarihler yenilemede siliniyordu)
                 }
                 
                 if (institution && course.institution) {
@@ -10209,7 +10209,7 @@ class AutoSaveManager {
                 }
                 
                 if (date && course.date) {
-                    date.textContent = course.date;
+                    date.textContent = course.date; date.classList.remove('empty-field'); // 12.12: kayittan yuklenen deger 'bos' isaretli kalirsa dil cevirisi onu ipucu metniyle eziyordu (10 dilde tarihler yenilemede siliniyordu)
                 }
             }
         });
@@ -10268,15 +10268,15 @@ class AutoSaveManager {
                 const phone = item.querySelector('.reference-phone');
                 
                 if (name && ref.name) {
-                    name.textContent = ref.name;
+                    name.textContent = ref.name; name.classList.remove('empty-field'); // 12.12: kayittan yuklenen deger 'bos' isaretli kalirsa dil cevirisi onu ipucu metniyle eziyordu (10 dilde tarihler yenilemede siliniyordu)
                 }
                 
                 if (position && ref.position) {
-                    position.textContent = ref.position;
+                    position.textContent = ref.position; position.classList.remove('empty-field'); // 12.12: kayittan yuklenen deger 'bos' isaretli kalirsa dil cevirisi onu ipucu metniyle eziyordu (10 dilde tarihler yenilemede siliniyordu)
                 }
                 
                 if (phone && ref.phone) {
-                    phone.textContent = ref.phone;
+                    phone.textContent = ref.phone; phone.classList.remove('empty-field'); // 12.12: kayittan yuklenen deger 'bos' isaretli kalirsa dil cevirisi onu ipucu metniyle eziyordu (10 dilde tarihler yenilemede siliniyordu)
                 }
             }
         });
