@@ -40,7 +40,17 @@
     window.mcvIOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     window.mcvVp = function (masaustu) { var m = document.getElementById('viewport-meta'); if (!m) return;
         m.setAttribute('content', masaustu ? 'width=1024' : 'width=device-width, initial-scale=1.0' + (window.mcvIOS ? ', maximum-scale=1.0' : '')); };
-    window.mcvVp(false);</script>
+    window.mcvVp(false);
+    /* 12.12 (#51): telefonda odakta yazilan gecici 16px (iOS yakinlastirma onlemi) yeni eklenen alanlarda odak kalkinca kaliyordu
+       (yeni yetenek ekranda ve PDF'te digerlerinden buyuk). Odak kalkinca sablonun yazi boyutuna donulur. */
+    document.addEventListener('focusout', function (e) {
+        var el = e.target;
+        if (!el || !el.classList || !el.classList.contains('editable') || !el.closest || !el.closest('.right-column')) return;
+        setTimeout(function () {
+            if (document.activeElement === el || el.style.getPropertyValue('font-size') !== '16px') return;
+            el.style.setProperty('font-size', 'var(--mcv-fs, 12px)', 'important');
+        }, 0);
+    }, true);</script>
     <!-- Not: Varsayılan MOBİL-KOLAY görünüm. Masaüstü görünümü artık aşağıdaki
          script ile eklenen bir düğmeyle isteğe bağlı olarak açılabiliyor. -->
     
@@ -3137,6 +3147,8 @@ body.mcv-modal-acik { overflow: hidden; }
 #cv-form.tpl-resume .skill-item { background: transparent !important; border: 0 !important; padding: 0 !important; margin: 0 !important; min-width: 0 !important; width: auto !important; }
 /* ATS: yan yana yetenekler arasinda gorunur ayirici. Genis bosluk konuma gore okuyan araclarda (pdftotext) satiri sutun sandiriyordu (11.12 olcumu) */
 #cv-form.tpl-resume .skill-item:not(.empty-field) ~ .skill-item:not(.empty-field)::before { content: "\00B7"; color: #94a3b8; margin: 0 0.4em 0 0.05em; }
+/* 12.12: bos (yeni eklenmis) yetenek alani bu sablonda 0 px genislikte kaliyordu; odak gidince gorunmez ve dokunulamaz oluyordu. Yalniz duzenlemede; PDF'te bos alan zaten gizli. */
+#cv-form.tpl-resume:not(.pdf-mode) .skill-item.hidden-in-pdf, #cv-form.tpl-resume:not(.pdf-mode) .skill-item:empty { min-width: 50px !important; border-bottom: 1px dashed #94a3b8 !important; }
 #cv-form.tpl-resume.pdf-mode .social-media-item .social-media-value { border: 0 !important; }
 #cv-form.tpl-resume .reference-item { border-left: 0 !important; padding-left: 0 !important; }
 
@@ -8432,6 +8444,19 @@ if (socialMediaSection) {
                     + (window.CV_PDF_FONT_ARABIC_BASE64 && mcvMetinArapcaSayfa() ? '@font-face{font-family:MCVNotoAr;src:url(data:font/ttf;base64,' + window.CV_PDF_FONT_ARABIC_BASE64 + ') format("truetype");}' : '')
                     + (window.__mcvCjk || []).map(f => '@font-face{font-family:' + f.ad + ';src:url(data:font/ttf;base64,' + f.b64 + ') format("truetype");}').join(''); // CSP font-src: self + data (blob yok)
             }
+            async function mcvMetinOlcumFontu(ac) { // canli sayfada sayfa sonu olcumu icin PDF fontlarini gecici uygula
+                const eski = document.getElementById('mcv-metin-olcum-css'); if (eski) eski.remove();
+                if (!ac) return;
+                const cjk = window.__mcvCjk || [], st = document.createElement('style'); st.id = 'mcv-metin-olcum-css';
+                st.textContent = mcvMetinFontCss() + (cjk.length ? 'html[lang] #cv-form,html[lang] #cv-form *{font-family:' + cjk.map(f => f.ad).join(',') + ',sans-serif !important}'
+                    : '#cv-form,#cv-form *{font-family:MCVNoto,MCVNotoAr,sans-serif !important}');
+                document.head.appendChild(st);
+                try {
+                    await Promise.all(['400 13px MCVNoto', '700 13px MCVNoto', 'italic 400 13px MCVNoto'].map(f => document.fonts.load(f, 'AaĞğİıŞş'))
+                        .concat(mcvMetinArapcaSayfa() ? [document.fonts.load('400 13px MCVNotoAr', 'سارة')] : [])
+                        .concat(cjk.map(f => document.fonts.load('400 13px ' + f.ad, 'A'))));
+                } catch (e) {}
+            }
             async function mcvMetinKopyaHazirla(cd) {
                 // CSS ::before/::after yazilari (resume yetenek ayiricisi) metin olcumunde gorunmez: kopyada gercek <span>'a cevrilir
                 const w = cd.defaultView;
@@ -9065,12 +9090,15 @@ if (socialMediaSection) {
                         rightColumn.scrollTop = originalScrollTop;
                         const lcRestore = cvForm.querySelector('.left-column');
                         if (lcRestore) lcRestore.style.removeProperty('display');
+                        mcvMetinOlcumFontu(false);
                     }
 
                     const __metinOlcum = [];
                     (async () => {
                         // MCV_METIN_PDF: bayrak acik ve sablon uygunsa fontlari once yukle
                         window.__mcvMetinAktif = mcvMetinModu() && await mcvMetinFontlar();
+                        // 13.12: sayfa sonu, PDF'e gomulen fontla (kopyadaki gibi) olculmeli; yoksa Arapca'da son bolum sayfadan tasip kayboluyordu
+                        if (window.__mcvMetinAktif) await mcvMetinOlcumFontu(true);
                         const blocks = getFlattenedRightColumnBlocks();
                         let startIndex = 0;
                         let pageIndex = 0;
