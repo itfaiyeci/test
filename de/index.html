@@ -26,6 +26,8 @@
             if (dolu && !window.confirm(M[p.d.language] || M[(window.MOBILCV_PAGE_LANG || 'en')] || M.en)) return;
             localStorage.setItem('mobilcv_data', JSON.stringify(p.d));
             if (p.l) localStorage.setItem('mobilcv_lang_chosen', '1');
+            // 12.12: kullanicinin sectigi sablon korunur (isaret yoksa "kendisi secmedi" sayilip Modern'e donuyordu). Eski paketlerde t yok: sablon doluysa secilmis say.
+            if (p.t === 1 || (p.t === undefined && p.d.template)) localStorage.setItem('mobilcv_tpl_chosen', '1');
             if (p.k) { try { sessionStorage.setItem('mcv_kontrol_atla', '1'); } catch (e) {} } // uygulamada PDF oncesi kontrol gecildi
         } catch (e) {}
     })();
@@ -114,7 +116,7 @@
             "@type": "Organization",
             "name": "MobilCV",
             "url": "https://www.mobilcv.com",
-            "sameAs": ["https://www.instagram.com/mobilcvcom/", "https://www.threads.com/@mobilcvcom", "https://www.tiktok.com/@mobilcv.com", "https://www.instagram.com/mobilcv.en/", "https://www.threads.com/@mobilcv.en", "https://www.tiktok.com/@mobilcv.en", "https://www.facebook.com/mobilcvcom", "https://www.youtube.com/channel/UCaZ51RmqYja4yW-sbLZ56mw", "https://www.linkedin.com/company/mobilcv", "https://www.pinterest.com/mobilcv/", "https://vk.ru/mobilcv", "https://mobilcv.net/"]
+            "sameAs": ["https://www.instagram.com/mobilcvcom/", "https://www.threads.com/@mobilcvcom", "https://www.tiktok.com/@mobilcv.com", "https://www.instagram.com/mobilcv.en/", "https://www.threads.com/@mobilcv.en", "https://www.tiktok.com/@mobilcv.en", "https://www.facebook.com/mobilcvcom", "https://www.youtube.com/channel/UCaZ51RmqYja4yW-sbLZ56mw", "https://www.youtube.com/channel/UC-4fLgSmlpqyca2BXC8HQUw", "https://www.linkedin.com/company/mobilcv", "https://www.pinterest.com/mobilcv/", "https://vk.ru/mobilcv", "https://mobilcv.net/"]
         },
         "featureList": [
             "Ücretsiz CV oluşturma",
@@ -3355,6 +3357,37 @@ html[lang="ja"] #cv-form, html[lang="ja"] #cv-form *, html[lang="ja"] #preview-c
 body.mcv-kr-acik #cookie-consent { display: none !important; }
 </style>
     <script>
+    /* 12.12: Dil secilince o dilin sayfasina gidilir: adres ile CV dili hep ayni kalir. Onceden dil sayfasinda (/en/ vb.) secilen
+       dil (ya da "baska dilde kopya") yenilemede kayboluyor, CV sayfanin diline donuyordu. Veri ayni sitede kalir (localStorage). */
+    (function () {
+        function kokYol() {
+            var p = location.pathname, cur = window.MOBILCV_PAGE_LANG || 'tr';
+            return cur === 'tr' ? p.replace(/[^\/]*$/, '') : p.replace(new RegExp('/' + cur + '/[^/]*$'), '/');
+        }
+        window.mcvDilYolu = function (yeni) { return kokYol() + (yeni === 'tr' ? '' : yeni + '/') + location.search; };
+        document.addEventListener('change', function (e) {
+            var s = e.target; if (!s || s.id !== 'language-select') return;
+            var cur = window.MOBILCV_PAGE_LANG || 'tr', yeni = s.value;
+            if (!yeni || yeni === cur) return;
+            e.stopImmediatePropagation();
+            var m = window.autoSaveManager, d = null;
+            try {
+                // Kayit yuklenirken (applyData) form henuz dolu degil: yuklenen veri saklanir, formdan toplanmaz
+                if (window.__mcvYukleVeri) d = JSON.parse(JSON.stringify(window.__mcvYukleVeri));
+                else if (m && m.collectData) d = m.collectData();
+                if (d) { d.language = yeni; localStorage.setItem((m && m.storageKey) || 'mobilcv_data', JSON.stringify(d)); }
+                localStorage.setItem('mobilcv_lang_chosen', '1');
+            } catch (er) {}
+            if (m) { if (m.saveTimeout) clearTimeout(m.saveTimeout); m.saveAllData = function () {}; }
+            if (window.mcvCikisUyariKapat) window.mcvCikisUyariKapat();
+            window.addEventListener('beforeunload', function (ev) { ev.stopImmediatePropagation(); }, true);
+            // Kisa gecikme: acik pencere kapanirken history.back() cagiriyor; hemen baslayan gecis o geri donusle iptal oluyordu (dil kopyasi)
+            var hedefYol = window.mcvDilYolu(yeni);
+            setTimeout(function () { location.href = hedefYol; }, 150);
+        }, true);
+    })();
+    </script>
+    <script>
     /* Japonca mod: dil Japonca ya da sablon rirekisho ise tarih/telefon Japon bicimiyle girilir */
     window.isJapaneseMode = function () {
         var s = document.getElementById('language-select');
@@ -3363,7 +3396,7 @@ body.mcv-kr-acik #cookie-consent { display: none !important; }
     </script>
     <script>
     /* Japonca yazi tipi: yalnizca Japonca modda yuklenir (siteden, ucuncu taraf yok) */
-    window.MOBILCV_JP_FONT_CSS = '/fonts/jp/jp.css';
+    window.MOBILCV_JP_FONT_CSS = '../fonts/jp/jp.css'; /* TEST: goreli yol */
     // html2canvas'in kopya belgesinde (iframe) yazi tipinin yuklenmesini bekle
     window.jpFontInDoc = function (doc, text) {
         try {
@@ -3903,7 +3936,7 @@ body.mcv-kr-acik #cookie-consent { display: none !important; }
                 <span data-key="visitBlogText">📝 Kariyer ipuçları, mülakat rehberleri ve CV tavsiyeleri için blogumuzu ziyaret edin</span>
             </a>
             <br><span data-guides style="display:inline-block;margin-top:8px;font-size:13px;">📘 Ratgeber (auf Englisch): <a href="https://mobilcv.net/en/cv-rules-by-country.html" target="_blank" rel="noopener">CV-Regeln nach Ländern</a> · <a href="https://mobilcv.net/en/how-to-write-a-motivation-letter.html" target="_blank" rel="noopener">Motivationsschreiben verfassen</a> · <a href="https://mobilcv.net/en/google-xyz-formula-resume.html" target="_blank" rel="noopener">Die Google-XYZ-Formel für den Lebenslauf</a></span>
-            <br><a href="https://mobilcv.net/de/about.html" data-about-link target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:12px;">Über uns</a> · <a href="https://mobilcv.net/de/terms.html" data-terms-link target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:12px;">Nutzungsbedingungen</a> · <a href="https://mobilcv.net/de/privacy-policy.html" data-privacy-link target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:12px;">Datenschutzerklärung</a> · <a href="https://www.instagram.com/mobilcvcom/" data-social-link target="_blank" rel="noopener me" style="font-size:12px;">Instagram</a> · <a href="https://www.threads.com/@mobilcvcom" target="_blank" rel="noopener me" style="font-size:12px;">Threads</a> · <a href="https://www.tiktok.com/@mobilcv.com" target="_blank" rel="noopener me" style="font-size:12px;">TikTok</a> · <a href="#" data-cookie-settings style="font-size:12px;">Cookie-Einstellungen</a>
+            <br><a href="https://mobilcv.net/de/about.html" data-about-link target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:12px;">Über uns</a> · <a href="https://mobilcv.net/de/terms.html" data-terms-link target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:12px;">Nutzungsbedingungen</a> · <a href="https://mobilcv.net/de/privacy-policy.html" data-privacy-link target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:12px;">Datenschutzerklärung</a> · <a href="https://www.instagram.com/mobilcvcom/" data-social-link target="_blank" rel="noopener me" style="font-size:12px;">Instagram</a> · <a href="https://www.threads.com/@mobilcvcom" target="_blank" rel="noopener me" style="font-size:12px;">Threads</a> · <a href="https://www.tiktok.com/@mobilcv.com" target="_blank" rel="noopener me" style="font-size:12px;">TikTok</a> · <a href="https://www.youtube.com/@mobilcvde" data-yt target="_blank" rel="noopener me" style="font-size:12px;">YouTube</a> · <a href="#" data-cookie-settings style="font-size:12px;">Cookie-Einstellungen</a>
         </footer>
 
         <!-- ÖNİZLEME MODALI -->
@@ -9628,8 +9661,11 @@ class AutoSaveManager {
             const data = this.collectData();
             localStorage.setItem(this.storageKey, JSON.stringify(data));
             console.log('CV verileri kaydedildi:', new Date().toLocaleTimeString());
+            try { window.dispatchEvent(new CustomEvent('mcv-kayit', { detail: true })); } catch (e) {}
         } catch (error) {
             console.error('Kaydetme hatası:', error);
+            // 12.12: cihazda yer dolunca degisiklikler sessizce kaydedilmiyordu; kullaniciya kalici uyari gosterilir (CV'lerim bolumu)
+            try { window.dispatchEvent(new CustomEvent('mcv-kayit', { detail: false })); } catch (e) {}
         } finally {
             this.isSaving = false;
         }
@@ -9701,11 +9737,14 @@ class AutoSaveManager {
         // Dil ayarı
         // Otomatik kayittan gelen dil yalnizca kullanici dili kendisi sectiyse uygulanir
         var langChosen = false; try { langChosen = localStorage.getItem('mobilcv_lang_chosen') === '1'; } catch (e) {}
-        if (data.language && document.getElementById('language-select') && (window.MOBILCV_PAGE_LANG || 'tr') === 'tr' && (!fromAutosave || langChosen)) {
+        // 12.12: yedek/aktarim (fromAutosave degil) her sayfada kendi dilinin sayfasina gecer; otomatik kayit yalniz kok sayfada (dil sayfasina
+        // aramadan gelen ziyaretciye eski dil zorlanmaz)
+        if (data.language && document.getElementById('language-select') && (((window.MOBILCV_PAGE_LANG || 'tr') === 'tr' && (!fromAutosave || langChosen)) || !fromAutosave)) {
             document.getElementById('language-select').value = data.language;
             // Dil değişikliğini tetikle
             const event = new Event('change');
-            document.getElementById('language-select').dispatchEvent(event);
+            window.__mcvYukleVeri = data; // dil sayfasina gecis bu veriyi saklar (12.12)
+            try { document.getElementById('language-select').dispatchEvent(event); } finally { window.__mcvYukleVeri = null; }
         }
 
         // Renk teması
@@ -11547,7 +11586,7 @@ function saveCV() {
             var ad = lang === 'ja' ? 'jp' : (lang === 'zh' ? 'zh' : null);
             if (!ad || !window.fetch) return Promise.resolve(null);
             if (cache[ad]) return cache[ad];
-            var base = window.MOBILCV_PDF_FONT_BASE || '/';
+            var base = window.MOBILCV_PDF_FONT_BASE || '../'; /* TEST: goreli yol */
             cache[ad] = fetch(base + 'fonts/pdf-cjk/' + ad + '.ttf').then(function (r) {
                 if (!r.ok) throw new Error('HTTP ' + r.status);
                 return r.arrayBuffer();
@@ -11956,8 +11995,21 @@ function saveCV() {
         if (m) { if (m.saveTimeout) clearTimeout(m.saveTimeout); m.saveAllData = function () {}; }
         if (window.mcvCikisUyariKapat) window.mcvCikisUyariKapat();
         window.addEventListener('beforeunload', function (e) { e.stopImmediatePropagation(); }, true);
-        location.reload();
+        // 12.12: acilan CV baska dildeyse o dilin sayfasinda acilir (dil sayfasi CV dilini kendi diline cekiyordu)
+        if (data && data.language && data.language !== (window.MOBILCV_PAGE_LANG || 'tr') && window.mcvDilYolu) location.href = window.mcvDilYolu(data.language);
+        else location.reload();
     };
+    // 12.12: otomatik kayit basarisizsa (cihazda yer yok) kayit yeniden basarili olana kadar kalan uyari
+    var kayitUyari = null;
+    window.addEventListener('mcv-kayit', function (e) {
+        if (e.detail) { if (kayitUyari) { kayitUyari.remove(); kayitUyari = null; } return; }
+        if (kayitUyari && kayitUyari.isConnected) return;
+        kayitUyari = document.createElement('div');
+        kayitUyari.className = 'mcv-toast mcv-kayit-uyari'; kayitUyari.setAttribute('role', 'alert');
+        if (lang() === 'ar') kayitUyari.setAttribute('dir', 'rtl');
+        kayitUyari.textContent = t('full');
+        document.body.appendChild(kayitUyari);
+    });
     function bildir(m) {
         var d = document.createElement('div');
         d.className = 'mcv-toast'; d.setAttribute('role', 'status'); d.textContent = m;
@@ -12052,6 +12104,7 @@ function saveCV() {
         var hedef = hs.value, ad = '';
         [].forEach.call(sel.options, function (op) { if (op.value === hedef) ad = op.textContent.trim(); });
         if (/^(fr|es|it|pt)$/.test(hedef)) ad = ad.charAt(0).toLowerCase() + ad.slice(1); // "en français", "en español"
+        try { sessionStorage.setItem('mcv_bildirim', dk(2).replace('{d}', ad)); } catch (e) {} // dil sayfasina gecildikten sonra gosterilir (12.12)
         sel.value = hedef; sel.dispatchEvent(new Event('change', { bubbles: true }));
         iz('cv_dil_kopya', { cv_language: hedef });
         kapat();
@@ -13990,7 +14043,8 @@ body:has(.mcv-iab-ov) #cookie-consent, body.mcv-modal-acik #cookie-consent { dis
         var foto = false;
         if (d && d.photo && String(d.photo).length > 150000) { d.photo = null; foto = true; }
         var l = false; try { l = localStorage.getItem('mobilcv_lang_chosen') === '1'; } catch (e) {}
-        return { s: b64url(JSON.stringify({ v: 1, d: d, l: l, k: pdfMi ? 1 : 0 })), foto: foto };
+        var t = 0; try { t = localStorage.getItem('mobilcv_tpl_chosen') === '1' ? 1 : 0; } catch (e) {} // 12.12: secilen sablon aktarimda Modern'e donuyordu
+        return { s: b64url(JSON.stringify({ v: 1, d: d, l: l, k: pdfMi ? 1 : 0, t: t })), foto: foto };
     }
     function kopyala(metin) {
         try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(metin).then(function () { return true; }, function () { return eski(); }); } catch (e) {}
