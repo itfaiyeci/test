@@ -8375,13 +8375,13 @@ if (socialMediaSection) {
             // ATS-taranabilir metin de içerir (taranmış belgelere OCR metin katmanı
             // eklemekle aynı teknik).
             // ===== MCV_METIN_PDF (ATS C, deneme): PDF'i resim yerine gercek metin + sekil olarak cizer =====
-            // Yalniz bayrakla acilir (?metinpdf=1 ya da localStorage mcvMetinPdf=1) ve yalniz tek sutunlu sablonlarda.
+            // Varsayilan ACIK (19.12); kapatma: ?metinpdf=0 ya da localStorage mcvMetinPdf=0. Yalniz tek sutunlu sablonlarda.
             // Olcum, html2canvas'in kopya belgesinde Noto Sans ile yapilir; hata olursa resimli yol kullanilir.
             const MCV_METIN_BOZUK = new Error('MCV_METIN_BOZUK');
             const MCV_METIN_SABLON = ['tpl-resume', 'tpl-classic', 'tpl-top', 'tpl-compact'];
             function mcvMetinModu() {
-                let acik = false;
-                try { acik = new URLSearchParams(location.search).get('metinpdf') === '1' || localStorage.getItem('mcvMetinPdf') === '1'; } catch (e) {}
+                let acik = true; // MCV_ATS_VARSAYILAN (19.12): metin PDF varsayilan; kapatma anahtari ?metinpdf=0 ya da localStorage mcvMetinPdf=0
+                try { acik = !(new URLSearchParams(location.search).get('metinpdf') === '0' || localStorage.getItem('mcvMetinPdf') === '0'); } catch (e) {}
                 const lg = (document.getElementById('language-select') || {}).value || 'tr';
                 if (window.__mcvMetinKapali) return false; // bu uretimde metin yolu bozuldu: resimli yolla yeniden uretiliyor
                 return acik && MCV_METIN_SABLON.indexOf(window.currentCvTemplate || '') !== -1 && !!lg; // ar: 12.12 (jsPDF Arapca islemesi); ja/zh: 12.12 (kademeli Noto fontlari)
@@ -9291,6 +9291,7 @@ if (socialMediaSection) {
                         if (error === MCV_METIN_BOZUK) {
                             window.__mcvMetinAktif = false; window.__mcvMetinKapali = true;
                             console.warn('Metin PDF basarisiz; resimli yolla yeniden uretiliyor.');
+                            try { if (window.mcvTrack) window.mcvTrack('pdf_metin_yedek', { cv_language: (document.getElementById('language-select') || {}).value || '', cv_template: window.currentCvTemplate || 'modern' }); } catch (e) {} // MCV_METIN_YEDEK_OLAY (19.12): yayindan sonra olcum
                             generateCvPdf(__fontReady).then(resolve, reject).finally(() => { window.__mcvMetinKapali = false; });
                             return;
                         }
@@ -11913,6 +11914,19 @@ function saveCV() {
     // Kullanici sablonu kendisi sectiyse dil degisiminde otomatik degistirme
     var CH = 'mobilcv_tpl_chosen';
     function chosen() { try { return localStorage.getItem(CH) === '1'; } catch (e) { return false; } }
+    // MCV_ESKI_KULLANICI (19.12): canlida varsayilan Modern idi. Kayitli CV'si (adi dolu) olup sablon secmemis kullanici
+    // gorunumunu korur (tek seferlik: mevcut sablonu onun secimi sayilir). Klasik varsayilani yalniz yeni kullanicilara.
+    try {
+        if (!chosen() && !localStorage.getItem('mcvSablonGocu')) {
+            var k0 = (window.autoSaveManager && window.autoSaveManager.storageKey) || 'mobilcv_data';
+            var s0 = JSON.parse(localStorage.getItem(k0) || 'null');
+            if (s0 && s0.personalInfo && String(s0.personalInfo.fullname || '').trim()) {
+                localStorage.setItem(CH, '1');
+                if (typeof s0.template !== 'string') { s0.template = ''; localStorage.setItem(k0, JSON.stringify(s0)); }
+            }
+            localStorage.setItem('mcvSablonGocu', '1');
+        }
+    } catch (e) {}
     select.addEventListener('change', function () {
         try { localStorage.setItem(CH, '1'); } catch (e) {}
         applyTemplate(select.value);
